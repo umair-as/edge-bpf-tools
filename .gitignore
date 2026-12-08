@@ -1,0 +1,5 @@
+/scratch/
+/build/
+*.o
+*.skel.h
+*.skel.h.tmp
