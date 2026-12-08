@@ -1,17 +1,18 @@
-# edge-netguard: per-service IPv4 TCP egress allowlist
+# 🛡️ edge-netguard: per-service IPv4 TCP egress allowlist
 
 A `cgroup/connect4` eBPF program that lets a systemd service connect only to
 listed IPv4 address:port pairs. It is loaded and pinned once, then attached to
 any unit with `BPFProgram=`. Bench tooling: nothing starts it at boot.
 
-## Traffic scope
+## 🎯 Traffic scope
 
-Covered: `connect()` on IPv4 TCP sockets (`AF_INET`, `IPPROTO_TCP`) by any
+✅ **Covered:** `connect()` on IPv4 TCP sockets (`AF_INET`, `IPPROTO_TCP`) by any
 process in the unit's cgroup or its child cgroups. A listed pair connects; any
 other IPv4 TCP connect fails with `EPERM`. Rules are exact `A.B.C.D:PORT`
 pairs: no wildcards, 1-64 rules, duplicates refused before anything loads.
 
-Not covered:
+❌ **Not covered:**
+
 - IPv6, including IPv4-mapped addresses on `AF_INET6` sockets (no `connect6`
   program is attached).
 - UDP and other protocols (passed, and counted as "not IPv4 TCP").
@@ -20,7 +21,9 @@ Not covered:
 - A process with `CAP_SYS_ADMIN`/`CAP_BPF` in the unit can detach the program;
   this is a policy for a cooperating service, not a sandbox against root.
 
-## Setup failure is not a deny
+## ⚠️ Setup failure is not a deny
+
+> **A missing pin means no policy, not "deny everything".**
 
 If the `BPFProgram=` pin does not exist, systemd logs
 `bpf-foreign: foreign program ... does not exist, skipping` and starts the
@@ -29,7 +32,7 @@ result: `edge-netguard-probe ... --require PIN` exits 3 when the pinned program
 is not attached to its own cgroup, before it calls `connect()`; when it is, the
 probe prints the matched program ID.
 
-## Demo (run as root)
+## 🧪 Demo (run as root)
 
     edge-netguard-demo
 
@@ -43,7 +46,7 @@ netguard user on the host fails it), and ends with one `RESULT:` line. Exit 0 al
 failure (no policy result), 130/143 interrupted. Other ports:
 `--allow-port N --other-port N`; a port already in use is a setup failure.
 
-## Using it for a service
+## 🔧 Using it for a service
 
     edge-netguard-ctl load /sys/fs/bpf/myservice 10.0.0.5:443 127.0.0.1:5432
     # in the unit, or a drop-in:

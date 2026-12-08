@@ -1,4 +1,4 @@
-# edge-schedwait: run-queue wait per thread
+# ⏱️ edge-schedwait: run-queue wait per thread
 
 Measures how long the threads of chosen processes wait for a CPU: the time
 from becoming runnable (woken up, or preempted while still runnable) until
@@ -13,7 +13,7 @@ It uses the BTF tracepoints `sched_wakeup`, `sched_wakeup_new`, `sched_switch`,
 reads are relocated against the running kernel's BTF
 (`/sys/kernel/btf/vmlinux`, present in images built with `BPF=1`).
 
-## Choosing the threads (run as root)
+## 🎯 Choosing the threads (run as root)
 
     edge-schedwait --duration 30 --seed myapp        # processes named myapp, running or started
     edge-schedwait --duration 30 --pid 1234          # one process and its threads
@@ -26,7 +26,7 @@ as seeds. `dxrun` reaches the daemon through `DXRT_DYNAMIC_IPC_ENDPOINT`,
 which must be set in the environment (`/run/dxrt/ipc.sock` on this image).
 `--tsv FILE` also writes the per-thread table and every histogram bucket.
 
-## Checking the tool first
+## ✅ Checking the tool first
 
     edge-schedwait-validate [--cpu N] [--seconds N]
 
@@ -45,16 +45,18 @@ At equal nice values the hog barely delays the sleeper, because the scheduler
 favours tasks waking from sleep; nice 19 gives the sleeper a small share, so
 the wait becomes visible. Exit 0 pass, 1 fail, 2 bad usage or setup failure.
 
-## Reading a result
+## 📖 Reading a result
 
-A long wait shows that a thread was ready and did not run; it does not show
-that the wait slowed the application. Compare against the application's own
+> A long wait shows that a thread was ready and did not run; it does not show
+> that the wait slowed the application.
+
+Compare against the application's own
 measure (latency, frames per second) with and without the load in question
 before drawing a conclusion. `taskset` pins every thread of a process,
 including its worker threads, to the given CPUs, so its threads can wait on
 each other.
 
-## Exit status and limits
+## 🚦 Exit status and limits
 
 Exit 0 complete, 1 runtime failure, 2 bad usage, 3 load or attach failure
 (not root, or no kernel BTF), 4 incomplete (a map filled, the run was

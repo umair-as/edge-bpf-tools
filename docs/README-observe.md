@@ -1,4 +1,4 @@
-# edge-observe: bounded activity capture by systemd unit
+# 🔭 edge-observe: bounded activity capture by systemd unit
 
 A read-only eBPF capture of what a chosen set of processes does: program
 starts and exits (labelled with the systemd unit, the cgroup, they ran in),
@@ -11,7 +11,7 @@ Their record layout differs between kernel versions, so libbpf relocates the
 fields against the running kernel's BTF when it loads the program
 (`/sys/kernel/btf/vmlinux`, present in images built with `BPF=1`).
 
-## What is tracked
+## 🎯 What is tracked
 
 - **Seeds**: processes whose command name matches a `--seed`, when they start
   during the capture or are already running when it starts.
@@ -20,11 +20,11 @@ fields against the running kernel's BTF when it loads the program
 - **TCP**: state changes on the `--port` ports, and on sockets a tracked
   process opened.
 
-Never captured: packet payloads, command-line arguments, environment, file
+🙈 **Never captured:** packet payloads, command-line arguments, environment, file
 contents. The `ssh` profile does not follow children, so the shell and the
 commands of a login are not traced.
 
-## Profiles (run as root)
+## 🧩 Profiles (run as root)
 
     edge-observe --profile ssh --duration 60
 
@@ -45,7 +45,7 @@ explains the activity along the way.
 Custom: `--seed COMM` (up to 8), `--port N` (up to 8), `--follow`, `--opens`,
 `--max-events N` (default 2000). `--duration` is required, 1-600 seconds.
 
-## Example (ssh profile, one login running `true`)
+## 📜 Example (ssh profile, one login running `true`)
 
     # edge-observe profile=ssh duration=15s follow=0 opens=0 seeds=sshd,sshd-session,sshd-auth ports=22
     # attached; capturing
@@ -66,14 +66,16 @@ Custom: `--seed COMM` (up to 8), `--port N` (up to 8), `--follow`, `--opens`,
 a logind scope after authentication. `unit=-` means the cgroup was already gone
 when the event was printed.
 
-## Exit status and limits
+## 🚦 Exit status and limits
 
 Exit 0 complete, 1 runtime failure, 2 bad usage, 3 load or attach failure
 (not root, or no kernel BTF), 4 incomplete: events were dropped
 (`drops=` in the summary), a tracking map filled (`track_full=`, 4096
 processes; `sock_full=`, 4096 sockets), more than 64 sessions arrived
 (`sessions_lost=`), output hit `--max-events`, or the capture was
-interrupted. Only exit 0 means the event list is the whole story.
+interrupted.
+
+> **Only exit 0 means the event list is the whole story.**
 
 - Seeds match the 15-character command name, which a process can set itself:
   this is a bench diagnostic, not a security audit trail.
