@@ -131,7 +131,12 @@ static int stats(const char *dir)
 	for (i = 0; i < 3; i++) {
 		__u64 v = 0;
 
-		bpf_map_lookup_elem(fd, &i, &v);
+		if (bpf_map_lookup_elem(fd, &i, &v)) {
+			fprintf(stderr, "edge-netguard-ctl: read %s counter: %s\n", names[i],
+				strerror(errno));
+			close(fd);
+			return 1;
+		}
 		printf("%s: %llu\n", names[i], (unsigned long long)v);
 	}
 	close(fd);

@@ -49,7 +49,13 @@ any hardware-specific software.
 - So are the Makefile variables and the install layout (`BINDIR`, `DOCDIR`).
 - Exit codes follow one scheme: 0 ok/complete, 1 runtime failure, 2 bad usage,
   3 load/attach or setup failure, 4 incomplete (data was lost or cut short).
-  A new tool uses the same meanings.
+  Tool-specific codes come after these and are documented in the tool's
+  README (`edge-netguard-probe` 13 = EPERM, `edge-schedwait` 5 = the command
+  failed; the demo and validator use 2 for setup failure). A new tool uses the
+  same meanings.
+- The demo and validator start status lines with emoji markers (`✅ PASS`,
+  `❌ FAIL`, `🎉 RESULT:`). The words after the marker stay stable for grep;
+  `NO_EMOJI=1` prints the plain form.
 
 ## Adding a tool
 

@@ -390,7 +390,9 @@ int main(int argc, char **argv)
 	printf("\n");
 
 	/* Attach first, then add running processes: one that execs during the
-	 * /proc scan is caught by the exec hook instead of being missed. */
+	 * /proc scan is caught by the exec hook instead of being missed. Events
+	 * from the scan are timed from here, so take the origin before. */
+	t0_ns = now_ns();
 	err = observe_bpf__attach(skel);
 	if (err) {
 		fprintf(stderr, "edge-observe: attach: %s\n", strerror(-err));
@@ -407,8 +409,7 @@ int main(int argc, char **argv)
 	}
 	signal(SIGINT, on_signal);
 	signal(SIGTERM, on_signal);
-	t0_ns = now_ns();
-	deadline = t0_ns + (__u64)duration * 1000000000ull;
+	deadline = now_ns() + (__u64)duration * 1000000000ull;
 	printf("# attached; capturing\n");
 	fflush(stdout);
 	while (!stop && now_ns() < deadline) {
@@ -426,7 +427,10 @@ int main(int argc, char **argv)
 	for (i = 0; i < OBS_ST__MAX; i++) {
 		__u32 k = (__u32)i;
 
-		bpf_map__lookup_elem(skel->maps.stats, &k, sizeof(k), &st[i], sizeof(st[i]), 0);
+		if (bpf_map__lookup_elem(skel->maps.stats, &k, sizeof(k), &st[i], sizeof(st[i]), 0)) {
+			fprintf(stderr, "edge-observe: read stats: %s\n", strerror(errno));
+			ret = 1;
+		}
 	}
 	for (i = 0; i < nconns; i++) {
 		if (conns[i].close_ns)

@@ -42,7 +42,9 @@ stock distribution packages, natively or cross (see [Building](#-building)).
   native and AArch64 cross, `make container-check`) and with a Yocto SDK for
   the Raspberry Pi 5 (clang 18 on the host, libbpf 1.7). A build that passes on
   a new host or target is not runtime evidence.
-- 🔑 All tools need root. `edge-observe` and `edge-schedwait` need kernel BTF
+- 🔑 Loading BPF needs root: `edge-netguard-ctl`, `edge-observe`,
+  `edge-schedwait` and the demo and validator scripts. `edge-netguard-probe`
+  and `edge-schedwait-load` run as any user. `edge-observe` and `edge-schedwait` need kernel BTF
   (`/sys/kernel/btf/vmlinux`). They declare the few kernel structures they read
   and let libbpf relocate them (CO-RE), so no `vmlinux.h` is generated.
 - ⚠️ netguard covers IPv4 TCP `connect()` only: not IPv6 (IPv4-mapped addresses

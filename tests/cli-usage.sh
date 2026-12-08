@@ -108,6 +108,9 @@ expect2 edge-schedwait-load hog 0 601
 expect2 edge-schedwait-load hog 0 1x
 expect2 edge-schedwait-load sleeper 0 1 20
 expect2 edge-schedwait-load sleeper 0 1 -21
+expect2 edge-schedwait-load hog "" 1
+expect2 edge-schedwait-load hog 0 ""
+expect2 edge-schedwait-load sleeper 0 1 ""
 
 if [ "$fail" -ne 0 ]; then
     echo "cli-usage: $fail of $n cases failed"

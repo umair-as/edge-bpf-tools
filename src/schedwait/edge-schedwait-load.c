@@ -44,15 +44,18 @@ int main(int argc, char **argv)
 		hog = 0;
 	else
 		return usage();
+	errno = 0;
 	cpu = strtol(argv[2], &e, 10);
-	if (*e || cpu < 0 || cpu >= CPU_SETSIZE)
+	if (e == argv[2] || *e || errno || cpu < 0 || cpu >= CPU_SETSIZE)
 		return usage();
+	errno = 0;
 	secs = strtol(argv[3], &e, 10);
-	if (*e || secs < 1 || secs > 600)
+	if (e == argv[3] || *e || errno || secs < 1 || secs > 600)
 		return usage();
 	if (argc == 5) {
+		errno = 0;
 		nice_val = strtol(argv[4], &e, 10);
-		if (*e || nice_val < -20 || nice_val > 19)
+		if (e == argv[4] || *e || errno || nice_val < -20 || nice_val > 19)
 			return usage();
 	}
 	CPU_ZERO(&set);

@@ -22,13 +22,22 @@ usage() {
 
 while [ $# -gt 0 ]; do
     case $1 in
-        --allow-port) ALLOW_PORT=${2:?}; shift 2 ;;
-        --other-port) OTHER_PORT=${2:?}; shift 2 ;;
+        --allow-port) [ $# -ge 2 ] || usage; ALLOW_PORT=$2; shift 2 ;;
+        --other-port) [ $# -ge 2 ] || usage; OTHER_PORT=$2; shift 2 ;;
         *) usage ;;
     esac
 done
 [ "$(id -u)" = 0 ] || { echo "edge-netguard-demo: run as root" >&2; exit 2; }
 [ "$ALLOW_PORT" != "$OTHER_PORT" ] || usage
+
+# Status markers: emoji by default; NO_EMOJI=1 prints the plain markers. The
+# words after a marker (PASS, FAIL, RESULT:) are the same either way.
+if [ -n "${NO_EMOJI:-}" ]; then
+    M_STEP='=='; M_PASS=''; M_FAIL=''; M_SETUP=''; M_OK=''; M_BAD=''; M_STOP=''; M_CLEAN='=='
+else
+    M_STEP='🔹'; M_PASS='✅ '; M_FAIL='❌ '; M_SETUP='🛑 '; M_OK='🎉 '; M_BAD='💥 '
+    M_STOP='🛑 '; M_CLEAN='🧹'
+fi
 
 PIN=$PIN_DIR/connect4
 MISSING_PIN=$PIN_DIR-missing/connect4
@@ -37,15 +46,15 @@ setup_failed=0
 
 check() { # name expected actual
     if [ "$2" = "$3" ]; then
-        echo "PASS  $1 (exit $3)"
+        echo "${M_PASS}PASS  $1 (exit $3)"
     else
-        echo "FAIL  $1 (expected exit $2, got $3)"
+        echo "${M_FAIL}FAIL  $1 (expected exit $2, got $3)"
         failures=$((failures + 1))
     fi
 }
 
 setup_failure() {
-    echo "SETUP FAILURE  $*"
+    echo "${M_SETUP}SETUP FAILURE  $*"
     setup_failed=1
     exit 2
 }
@@ -62,14 +71,16 @@ probe_in_unit() { # port pin [--require pin]
 }
 
 cleanup() {
-    local rc=$1 left=""
+    local rc=$1 left="" units
     trap - EXIT INT TERM
-    echo "== cleanup"
+    echo "$M_CLEAN cleanup"
     systemctl stop "$LISTEN_ALLOW" "$LISTEN_OTHER" 2>/dev/null
     systemctl reset-failed "$LISTEN_ALLOW" "$LISTEN_OTHER" 2>/dev/null
     [ -e "$PIN_DIR" ] && { edge-netguard-ctl unload "$PIN_DIR" || failures=$((failures + 1)); }
     [ -e "$PIN_DIR" ] && left="$left $PIN_DIR"
-    left="$left $(systemctl list-units --all --plain --no-legend "$PREFIX-*" | awk '{print $1}' | tr '\n' ' ')"
+    units=$(systemctl list-units --all --plain --no-legend "$PREFIX-*") ||
+        { units=; left="$left systemctl-query-failed"; }
+    left="$left $(printf '%s\n' "$units" | awk '{print $1}' | tr '\n' ' ')"
     # A unit that failed without --collect keeps its BPFProgram= fd, so the
     # program outlives its pin. The kernel frees it asynchronously. The check
     # is by name, so another netguard_connect4 user on the host also fails it.
@@ -81,22 +92,22 @@ cleanup() {
     case $progs in *'"name":"netguard_connect4"'*) left="$left program:netguard_connect4" ;; esac
     left=${left//  / }
     if [ -n "${left// /}" ]; then
-        echo "FAIL  cleanup: left behind:$left"
+        echo "${M_FAIL}FAIL  cleanup: left behind:$left"
         failures=$((failures + 1))
     else
-        echo "PASS  cleanup: no pins, no demo units, no netguard_connect4 program left"
+        echo "${M_PASS}PASS  cleanup: no pins, no demo units, no netguard_connect4 program left"
     fi
     echo
     if [ "$rc" -ge 128 ]; then
-        echo "RESULT: interrupted (signal $((rc - 128))), cleanup done"
+        echo "${M_STOP}RESULT: interrupted (signal $((rc - 128))), cleanup done"
     elif [ "$setup_failed" = 1 ]; then
-        echo "RESULT: setup failure, no policy result"
+        echo "${M_STOP}RESULT: setup failure, no policy result"
         rc=2
     elif [ "$failures" -eq 0 ]; then
-        echo "RESULT: all checks passed"
+        echo "${M_OK}RESULT: all checks passed"
         rc=0
     else
-        echo "RESULT: $failures check(s) failed"
+        echo "${M_BAD}RESULT: $failures check(s) failed"
         rc=1
     fi
     exit "$rc"
@@ -105,12 +116,12 @@ trap 'cleanup $?' EXIT
 trap 'cleanup 130' INT
 trap 'cleanup 143' TERM
 
-echo "== scope: IPv4 TCP connect() from processes in the demo unit's cgroup."
+echo "$M_STEP scope: IPv4 TCP connect() from processes in the demo unit's cgroup."
 echo "   Allowlist: $ADDR:$ALLOW_PORT. Not covered: IPv6 (incl. IPv4-mapped), UDP,"
 echo "   inbound, connections opened before attachment, processes outside the unit."
 echo "   Run $RUN_ID: pins under $PIN_DIR, units $PREFIX-*"
 
-echo "== setup: listeners on $ADDR:$ALLOW_PORT (allowed) and $ADDR:$OTHER_PORT (other)"
+echo "$M_STEP setup: listeners on $ADDR:$ALLOW_PORT (allowed) and $ADDR:$OTHER_PORT (other)"
 systemd-run -q --unit="$LISTEN_ALLOW" edge-netguard-probe listen "$ADDR" "$ALLOW_PORT" ||
     setup_failure "cannot start $LISTEN_ALLOW"
 systemd-run -q --unit="$LISTEN_OTHER" edge-netguard-probe listen "$ADDR" "$OTHER_PORT" ||
@@ -121,27 +132,28 @@ for u in "$LISTEN_ALLOW" "$LISTEN_OTHER"; do
         setup_failure "$u is not running (port in use?): $(journalctl -q -u "$u" -o cat | tail -1)"
 done
 
-echo "== 1. baseline, no policy anywhere"
+echo "$M_STEP 1. baseline, no policy anywhere"
 probe_outside "$ALLOW_PORT"; check "baseline: allowed port reachable" 0 $?
 probe_outside "$OTHER_PORT"; check "baseline: other port reachable" 0 $?
 [ "$failures" -eq 0 ] || setup_failure "listeners not reachable before any policy"
 
-echo "== 2. load and pin the allowlist"
+echo "$M_STEP 2. load and pin the allowlist"
 edge-netguard-ctl load "$PIN_DIR" "$ADDR:$ALLOW_PORT" || setup_failure "policy load failed"
 
-echo "== 3. inside a unit with BPFProgram=connect4:$PIN"
+echo "$M_STEP 3. inside a unit with BPFProgram=connect4:$PIN"
 probe_in_unit "$ALLOW_PORT" "$PIN" --require "$PIN"; check "in unit: allowed port connects" 0 $?
 probe_in_unit "$OTHER_PORT" "$PIN" --require "$PIN"; check "in unit: other port refused with EPERM" 13 $?
 
-echo "== 4. outside the unit, policy still pinned"
+echo "$M_STEP 4. outside the unit, policy still pinned"
 probe_outside "$ALLOW_PORT"; check "outside unit: allowed port reachable" 0 $?
 probe_outside "$OTHER_PORT"; check "outside unit: other port reachable" 0 $?
 
-echo "== 5. missing pin: BPFProgram=connect4:$MISSING_PIN"
+echo "$M_STEP 5. missing pin: BPFProgram=connect4:$MISSING_PIN"
 echo "   systemd starts the unit without the program; with no check the probe connects:"
 probe_in_unit "$OTHER_PORT" "$MISSING_PIN"; check "missing pin, unchecked: not enforced" 0 $?
 echo "   with --require the probe stops before connecting:"
 probe_in_unit "$OTHER_PORT" "$MISSING_PIN" --require "$MISSING_PIN"; check "missing pin: setup failure, no connect" 3 $?
 
-echo "== 6. counters"
-edge-netguard-ctl stats "$PIN_DIR"
+echo "$M_STEP 6. counters"
+edge-netguard-ctl stats "$PIN_DIR" ||
+    { echo "${M_FAIL}FAIL  counters: edge-netguard-ctl stats exited $?"; failures=$((failures + 1)); }

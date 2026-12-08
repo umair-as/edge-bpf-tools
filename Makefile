@@ -98,7 +98,7 @@ install: all
 # Removes only what this Makefile generates, so O= may name any directory.
 clean:
 	rm -f $(addprefix $(OUT)/,$(BINS) $(foreach o,$(BPF_OBJS),$(o).bpf.o $(o).skel.h $(o).skel.h.tmp))
-	rm -rf $(OUT)/tests
+	rm -rf $(OUT)/test-build-install.tmp
 	rmdir $(OUT) 2>/dev/null || true
 
 # Host checks: never runs the privileged demo or validator.

@@ -5,13 +5,13 @@
 # seven installed executables and three READMEs with their modes, the docdir
 # override, libbpf linkage, no source path in BPF debug info, and a clean
 # that removes only generated files. Uses the caller's toolchain variables
-# (make passes them down). Builds under $OUT/tests; installs nothing outside.
+# (make passes them down). Builds under $OUT/test-build-install.tmp only.
 #   SRCDIR=<repo> OUT=<build dir> [MAKE=make] tests/build-install.sh
 set -u
 
 : "${SRCDIR:?}" "${OUT:?}"
 MAKE=${MAKE:-make}
-tmp=$OUT/tests/build-install
+tmp=$OUT/test-build-install.tmp
 o=$tmp/o
 fail=0
 
@@ -133,9 +133,11 @@ else
     ok "BPF objects carry no absolute source path"
 fi
 
-touch "$o/not-generated"
-if mk clean >/dev/null 2>&1 && [ -f "$o/not-generated" ] &&
-    [ -z "$(find "$o" -mindepth 1 ! -name not-generated)" ]; then
+# O= may name a directory with other content, even the source tree.
+mkdir -p "$o/tests"
+touch "$o/not-generated" "$o/tests/not-generated"
+if mk clean >/dev/null 2>&1 && [ -f "$o/not-generated" ] && [ -f "$o/tests/not-generated" ] &&
+    [ -z "$(find "$o" -mindepth 1 ! -name not-generated ! -name tests)" ]; then
     ok "clean removes generated files only"
 else
     bad "clean"; find "$o" | sed 's/^/      /'

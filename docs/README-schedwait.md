@@ -43,7 +43,9 @@ an RPi 5 (Cortex-A76, kernel 6.18):
 
 At equal nice values the hog barely delays the sleeper, because the scheduler
 favours tasks waking from sleep; nice 19 gives the sleeper a small share, so
-the wait becomes visible. Exit 0 pass, 1 fail, 2 bad usage or setup failure.
+the wait becomes visible. Exit 0 pass, 1 fail, 2 bad usage or setup failure
+(including a run that measured no waits). Status lines start with an emoji
+(`🎉 RESULT: PASS …`); `NO_EMOJI=1` prints them plain.
 
 ## 📖 Reading a result
 
@@ -62,7 +64,10 @@ Exit 0 complete, 1 runtime failure, 2 bad usage, 3 load or attach failure
 (not root, or no kernel BTF), 4 incomplete (a map filled, the run was
 interrupted, or the command was still running at the limit), 5 the command
 exited non-zero. Up to 1024 threads, 4096 processes and 4096 pending wakeups
-are tracked; a full map is counted in the summary line. A thread is its tid
+are tracked; a full map is counted in the summary line. A seeded process that
+exits during the startup `/proc` scan, after it was found but before it was
+added, leaves a stale target, so a new process reusing that PID is measured
+by mistake. A thread is its tid
 and start time, so a reused tid gets its own row. The command runs in its own
 process group: at the limit, or when the command exits and leaves processes
 behind, the group gets SIGTERM and, 2 s later, SIGKILL. Nothing is pinned:

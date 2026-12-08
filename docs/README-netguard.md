@@ -43,12 +43,13 @@ connect; a missing pin is reported as a setup failure. Each run uses its own pin
 directory and unit names, removes them on success, failure and Ctrl-C, checks
 that no `netguard_connect4` program is still loaded (by name, so a second
 netguard user on the host fails it), and ends with one `RESULT:` line. Exit 0 all checks passed, 1 a check failed, 2 setup
-failure (no policy result), 130/143 interrupted. Other ports:
+failure (no policy result), 130/143 interrupted. Check lines read
+`✅ PASS …` / `❌ FAIL …`; `NO_EMOJI=1` prints them plain. Other ports:
 `--allow-port N --other-port N`; a port already in use is a setup failure.
 
 ## 🔧 Using it for a service
 
-    edge-netguard-ctl load /sys/fs/bpf/myservice 10.0.0.5:443 127.0.0.1:5432
+    edge-netguard-ctl load /sys/fs/bpf/myservice 192.0.2.5:443 127.0.0.1:5432
     # in the unit, or a drop-in:
     [Service]
     BPFProgram=connect4:/sys/fs/bpf/myservice/connect4

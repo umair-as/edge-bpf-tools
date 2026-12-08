@@ -17,12 +17,20 @@ usage() {
 
 while [ $# -gt 0 ]; do
     case $1 in
-        --cpu) CPU=${2:?}; shift 2 ;;
-        --seconds) SECS=${2:?}; shift 2 ;;
+        --cpu) [ $# -ge 2 ] || usage; CPU=$2; shift 2 ;;
+        --seconds) [ $# -ge 2 ] || usage; SECS=$2; shift 2 ;;
         *) usage ;;
     esac
 done
 [ "$(id -u)" = 0 ] || { echo "edge-schedwait-validate: run as root" >&2; exit 2; }
+
+# Status markers: emoji by default; NO_EMOJI=1 prints the plain markers. The
+# words after a marker (PASS, FAIL, RESULT:) are the same either way.
+if [ -n "${NO_EMOJI:-}" ]; then
+    M_STEP='---'; M_SETUP=''; M_OK=''; M_BAD=''
+else
+    M_STEP='🔹'; M_SETUP='🛑 '; M_OK='🎉 '; M_BAD='💥 '
+fi
 
 HOG=
 cleanup() {
@@ -36,14 +44,19 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 measure() { # label -> prints the median bucket bound in us, or nothing
-    local out rc
+    local out rc line
     out=$(edge-schedwait --duration $((SECS + 30)) -- \
         edge-schedwait-load sleeper "$CPU" "$SECS" 19 2>&1)
     rc=$?
-    echo "--- $1" >&2
+    echo "$M_STEP $1" >&2
     printf '%s\n' "$out" | grep -E '^# (all threads|summary|command)' >&2
-    [ "$rc" = 0 ] || { echo "edge-schedwait exited $rc" >&2; return 1; }
-    printf '%s\n' "$out" | sed -n 's/^# all threads:.* p50<=\([0-9]*\)us.*/\1/p'
+    [ "$rc" = 0 ] || { echo "${M_SETUP}edge-schedwait exited $rc" >&2; return 1; }
+    line=$(printf '%s\n' "$out" | grep '^# all threads:')
+    # with no waits the percentiles read as the first bucket, not a measurement
+    case $line in
+        *" waits=0 "* | "") echo "${M_SETUP}no waits measured" >&2; return 1 ;;
+    esac
+    printf '%s\n' "$line" | sed -n 's/.* p50<=\([0-9]*\)us.*/\1/p'
 }
 
 echo "edge-schedwait-validate: CPU $CPU, ${SECS}s per run"
@@ -51,7 +64,7 @@ alone=$(measure "sleeper alone") || exit 2
 edge-schedwait-load hog "$CPU" $((SECS + 5)) 0 &
 HOG=$!
 sleep 1
-kill -0 "$HOG" 2>/dev/null || { echo "CPU hog did not start" >&2; exit 2; }
+kill -0 "$HOG" 2>/dev/null || { echo "${M_SETUP}CPU hog did not start" >&2; exit 2; }
 contended=$(measure "sleeper beside a CPU hog") || exit 2
 cleanup
 HOG=
@@ -61,7 +74,7 @@ HOG=
 # fails it.
 left=
 for _ in 1 2 3 4 5 6 7 8 9 10; do
-    progs=$(bpftool -j prog show) || { echo "RESULT: FAIL bpftool prog show failed" >&2; exit 1; }
+    progs=$(bpftool -j prog show) || { echo "${M_BAD}RESULT: FAIL bpftool prog show failed" >&2; exit 1; }
     left=
     for prog in sw_wakeup sw_wakeup_new sw_switch sw_exec sw_fork sw_exit; do
         case $progs in *"\"name\":\"$prog\""*) left="$left $prog" ;; esac
@@ -70,17 +83,17 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do
     sleep 0.2
 done
 if [ -n "$left" ]; then
-    echo "RESULT: FAIL programs left loaded after edge-schedwait exited:$left"
+    echo "${M_BAD}RESULT: FAIL programs left loaded after edge-schedwait exited:$left"
     exit 1
 fi
 
 if [ -z "$alone" ] || [ -z "$contended" ]; then
-    echo "no samples" >&2
+    echo "${M_SETUP}no samples" >&2
     exit 2
 fi
 if [ "$alone" -le 64 ] && [ "$contended" -ge 1024 ]; then
-    echo "RESULT: PASS median wait alone <=${alone}us, beside a hog <=${contended}us"
+    echo "${M_OK}RESULT: PASS median wait alone <=${alone}us, beside a hog <=${contended}us"
     exit 0
 fi
-echo "RESULT: FAIL median wait alone <=${alone}us, beside a hog <=${contended}us"
+echo "${M_BAD}RESULT: FAIL median wait alone <=${alone}us, beside a hog <=${contended}us"
 exit 1

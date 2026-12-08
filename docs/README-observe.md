@@ -17,8 +17,10 @@ fields against the running kernel's BTF when it loads the program
   during the capture or are already running when it starts.
 - **Children** (`--follow`): processes a tracked process forks.
 - **Opens** (`--opens`): `openat()` paths of tracked processes.
-- **TCP**: state changes on the `--port` ports, and on sockets a tracked
-  process opened.
+- **TCP**: state changes on the `--port` ports (any process), and on
+  connections a tracked process starts (`connect()`, from `SYN_SENT` on)
+  during the capture. Without a watched port, connections it accepts or had
+  open before the capture are not reported.
 
 🙈 **Never captured:** packet payloads, command-line arguments, environment, file
 contents. The `ssh` profile does not follow children, so the shell and the
@@ -84,5 +86,10 @@ interrupted.
   socket's tracked owner.
 - Program names are those after `exec`; an `openat()` between `fork` and
   `exec` can print an empty path.
+- Paths are cut at 159 bytes, and a path the kernel could not read prints
+  empty. Neither counts as a loss in the summary.
+- A seeded process that exits during the startup `/proc` scan, after it was
+  found but before it was added, leaves a stale entry. A new process that
+  reuses that PID during the capture is then tracked by mistake.
 
 Nothing is pinned. After exit, `bpftool prog show` lists no `obs_*` programs.

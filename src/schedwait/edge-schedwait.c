@@ -332,16 +332,27 @@ int main(int argc, char **argv)
 	for (i = 0; i < SW_ST__MAX; i++) {
 		__u32 k = (__u32)i;
 
-		bpf_map__lookup_elem(skel->maps.stats, &k, sizeof(k), &st[i], sizeof(st[i]), 0);
+		if (bpf_map__lookup_elem(skel->maps.stats, &k, sizeof(k), &st[i], sizeof(st[i]), 0)) {
+			fprintf(stderr, "edge-schedwait: read stats: %s\n", strerror(errno));
+			ret = 1;
+		}
 	}
 	for (err = bpf_map__get_next_key(skel->maps.hists, NULL, &next, sizeof(next));
 	     !err && nrows < MAX_ROWS;
 	     err = bpf_map__get_next_key(skel->maps.hists, &key, &next, sizeof(next))) {
 		key = next;
-		if (!bpf_map__lookup_elem(skel->maps.hists, &key, sizeof(key), &rows[nrows],
-					  sizeof(rows[nrows]), 0)) {
-			nrows++;
+		if (bpf_map__lookup_elem(skel->maps.hists, &key, sizeof(key), &rows[nrows],
+					 sizeof(rows[nrows]), 0)) {
+			fprintf(stderr, "edge-schedwait: read histogram: %s\n", strerror(errno));
+			ret = 1;
+			break;
 		}
+		nrows++;
+	}
+	/* -ENOENT ends the walk; anything else lost rows */
+	if (err && err != -ENOENT) {
+		fprintf(stderr, "edge-schedwait: walk histograms: %s\n", strerror(-err));
+		ret = 1;
 	}
 	qsort(rows, (size_t)nrows, sizeof(rows[0]), cmp_rows);
 
