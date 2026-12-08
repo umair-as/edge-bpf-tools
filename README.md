@@ -2,6 +2,7 @@
 
 # 🐝 edge-bpf-tools
 
+[![check](https://github.com/umair-as/edge-bpf-tools/actions/workflows/check.yml/badge.svg)](https://github.com/umair-as/edge-bpf-tools/actions/workflows/check.yml)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![eBPF](https://img.shields.io/badge/eBPF-CO--RE%20%2B%20libbpf-orange.svg)](https://ebpf.io/)
 [![Raspberry Pi 5](https://img.shields.io/badge/tested%20on-Raspberry%20Pi%205-c51a4a.svg)](https://www.raspberrypi.com/products/raspberry-pi-5/)
@@ -149,6 +150,11 @@ keeps the package's existing README path, `/usr/share/edge-bpf-bench`.
     make lint                 # bash -n and shellcheck (if installed) on all shell scripts
     make test                 # tests/cli-usage.sh and tests/build-install.sh
     make container-check      # all of the above in an Ubuntu 26.04 container
+
+🤖 GitHub Actions runs `make container-check` on every push and pull request.
+It runs on an x86_64 runner (native and AArch64 cross) and on an arm64 runner
+(native AArch64). CI never loads BPF programs: runtime testing stays on a
+bench board.
 
 - `tests/cli-usage.sh` runs the built tools with bad arguments only. Each case
   must exit 2 before anything is loaded, connected or spun. It refuses to run

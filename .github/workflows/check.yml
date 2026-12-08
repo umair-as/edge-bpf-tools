@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: MIT
+# `make container-check`: lint, CLI usage and build/install tests in an Ubuntu
+# 26.04 container. On x86_64 it covers a native and an AArch64 cross build, on
+# the arm64 runner a native AArch64 build. Nothing here loads BPF programs.
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  container-check:
+    name: container-check (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: x86_64, native + AArch64 cross
+            runner: ubuntu-24.04
+          - name: aarch64, native
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: make container-check
+        run: make container-check CONTAINER=docker
