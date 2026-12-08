@@ -11,7 +11,7 @@ threads.
 It uses the BTF tracepoints `sched_wakeup`, `sched_wakeup_new`, `sched_switch`,
 `sched_process_exec` and `sched_process_fork`. The few `task_struct` fields it
 reads are relocated against the running kernel's BTF
-(`/sys/kernel/btf/vmlinux`, present in images built with `BPF=1`).
+(`/sys/kernel/btf/vmlinux`, from a kernel built with `CONFIG_DEBUG_INFO_BTF=y`).
 
 ## 🎯 Choosing the threads (run as root)
 
@@ -23,7 +23,7 @@ reads are relocated against the running kernel's BTF
 
 `--profile dxm1` adds the DX-M1 client (`dxrun`) and runtime daemon (`dxrtd`)
 as seeds. `dxrun` reaches the daemon through `DXRT_DYNAMIC_IPC_ENDPOINT`,
-which must be set in the environment (`/run/dxrt/ipc.sock` on this image).
+which must be set in the environment (for example `/run/dxrt/ipc.sock`).
 `--tsv FILE` also writes the per-thread table and every histogram bucket.
 
 ## ✅ Checking the tool first

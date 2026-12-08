@@ -28,8 +28,8 @@ and the validator check that nothing is left loaded afterwards.
 
 📦 These sources come from the `edge-bpf-bench` recipe of
 [edge-ai-yocto](https://github.com/umair-as/edge-ai-yocto), which builds them
-into its images. The tool READMEs under `docs/` are installed with the tools,
-so they describe that image (for example "images built with `BPF=1`").
+into its images. You don't need that project or its SDK: the tools build with
+stock distribution packages, natively or cross (see [Building](#-building)).
 
 ---
 
@@ -38,6 +38,10 @@ so they describe that image (for example "images built with `BPF=1`").
 - ✅ Runtime evidence exists only for AArch64 on a Raspberry Pi 5 (kernel 6.18,
   systemd 259). The Makefile can target other architectures, but that does not
   mean they have been tested.
+- 🏗️ Builds and host checks pass on Ubuntu 26.04 (clang 21, libbpf 1.6, x86_64
+  native and AArch64 cross, `make container-check`) and with a Yocto SDK for
+  the Raspberry Pi 5 (clang 18 on the host, libbpf 1.7). A build that passes on
+  a new host or target is not runtime evidence.
 - 🔑 All tools need root. `edge-observe` and `edge-schedwait` need kernel BTF
   (`/sys/kernel/btf/vmlinux`). They declare the few kernel structures they read
   and let libbpf relocate them (CO-RE), so no `vmlinux.h` is generated.
@@ -52,16 +56,32 @@ so they describe that image (for example "images built with `BPF=1`").
 
 ## 🔨 Building
 
-Requirements on the build host: GNU make, clang with the BPF target, and
-bpftool (to generate skeletons). For the target: a C compiler, plus the libbpf
-headers and library and the Linux UAPI headers. pkg-config is optional.
+You need GNU make, clang (for the BPF target), bpftool and a C compiler, plus
+libbpf and the Linux UAPI headers for the machine the tools will run on.
+pkg-config is optional. On Ubuntu or Debian:
+
+    sudo apt install make gcc clang llvm libbpf-dev bpftool pkgconf
+    make -j                   # tools in ./build
+
+🦾 **Cross-compiling for AArch64 with distribution packages**, on an x86_64
+Ubuntu host with the arm64 architecture enabled (`dpkg --add-architecture
+arm64`, and arm64 sources from `ports.ubuntu.com`, as
+[`container/Containerfile`](container/Containerfile) sets up):
+
+    sudo apt install gcc-aarch64-linux-gnu libc6-dev:arm64 libbpf-dev:arm64
+    PKG_CONFIG_LIBDIR=/usr/lib/aarch64-linux-gnu/pkgconfig \
+        make -j O=build-arm64 CC=aarch64-linux-gnu-gcc
+
+🐳 **Without installing anything:** `make container-check` builds an Ubuntu
+26.04 image from [`container/Containerfile`](container/Containerfile) with
+podman (or docker, `CONTAINER=docker`). It then runs `make check` inside it,
+natively and as an AArch64 cross build. The repository is mounted read-only.
 
 The BPF objects are compiled with `BPF_CLANG`, and `BPFTOOL` turns them into
 skeleton headers (`netguard_bpf`, `observe_bpf`, `schedwait_bpf`). Both run on
 the build host. The userspace tools are compiled with `CC`, which can be a
 cross compiler. The BPF objects use the target's headers.
 
-    make                      # build into ./build
     make O=/tmp/out -j        # out-of-tree build directory
     make install DESTDIR=/tmp/stage PREFIX=/usr
     make clean                # removes only generated files from O
@@ -91,14 +111,11 @@ cross compiler. The BPF objects use the target's headers.
 Debug paths in the userspace binaries come from your `CFLAGS` (a Yocto build
 already passes its own prefix maps there).
 
-Cross build with a Yocto SDK, using the host's clang and bpftool:
+🧱 **Cross build with a Yocto SDK**, using the host's clang and bpftool:
 
     . /path/to/sdk/environment-setup-cortexa76-oe-linux
     make O=/tmp/out BPFTOOL=/usr/sbin/bpftool -j
 
-On a Debian/Ubuntu host, a native build needs `clang`, `libbpf-dev`,
-`pkg-config` and a bpftool. The Makefile adds the multiarch include directory
-for this case, but native builds have not been tested.
 
 ### 🏗️ From the edge-bpf-bench recipe
 
@@ -129,6 +146,7 @@ keeps the package's existing README path, `/usr/share/edge-bpf-bench`.
     make check                # lint + test
     make lint                 # bash -n and shellcheck (if installed) on all shell scripts
     make test                 # tests/cli-usage.sh and tests/build-install.sh
+    make container-check      # all of the above in an Ubuntu 26.04 container
 
 - `tests/cli-usage.sh` runs the built tools with bad arguments only. Each case
   must exit 2 before anything is loaded, connected or spun. It refuses to run

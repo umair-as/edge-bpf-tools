@@ -30,10 +30,12 @@ LICENSE            MIT; LICENSES/ holds the GPL text for the BPF dual license
 ```sh
 make -j                     # build into ./build (O= for another directory)
 make check                  # shellcheck + host tests
+make container-check        # the same in Ubuntu 26.04 (podman/docker), native + AArch64 cross
 make install DESTDIR=/tmp/stage PREFIX=/usr
 ```
 
-Cross builds: source a Yocto SDK environment and pass
+Cross builds: the distribution's cross compiler with arm64 libbpf (see
+`README.md` and `container/Containerfile`), or a Yocto SDK environment with
 `BPFTOOL=<host bpftool>`. BPF objects and skeletons are built with the host's
 clang and bpftool, userspace with `CC`. All variables are listed in
 `README.md`. The build must not depend on a Yocto checkout, an SDK path or

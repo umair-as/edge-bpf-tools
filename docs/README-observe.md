@@ -9,7 +9,7 @@ It hooks only kernel tracepoints (`sched_process_exec`, `sched_process_fork`,
 `sched_process_exit`, `syscalls:sys_enter_openat`, `sock:inet_sock_set_state`).
 Their record layout differs between kernel versions, so libbpf relocates the
 fields against the running kernel's BTF when it loads the program
-(`/sys/kernel/btf/vmlinux`, present in images built with `BPF=1`).
+(`/sys/kernel/btf/vmlinux`, from a kernel built with `CONFIG_DEBUG_INFO_BTF=y`).
 
 ## 🎯 What is tracked
 
