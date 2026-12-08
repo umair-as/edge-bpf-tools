@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: MIT
+# Build and check environment from stock Ubuntu packages, used by
+# `make container-check` (podman or docker). On an amd64 host it also holds an
+# AArch64 cross toolchain, arm64 libbpf and qemu-user for the cross check.
+# The repository is mounted read-only at /src; nothing is copied in.
+ARG BASE=docker.io/library/ubuntu:26.04
+FROM ${BASE}
+
+ARG DEBIAN_FRONTEND=noninteractive
+RUN set -eu; \
+    pkgs="make gcc libc6-dev clang llvm libbpf-dev bpftool pkgconf binutils shellcheck"; \
+    if [ "$(dpkg --print-architecture)" = amd64 ]; then \
+        codename=$(. /etc/os-release && echo "$VERSION_CODENAME"); \
+        sed -i '/^Types:/a Architectures: amd64' /etc/apt/sources.list.d/ubuntu.sources; \
+        printf '%s\n' 'Types: deb' 'URIs: http://ports.ubuntu.com/ubuntu-ports/' \
+            "Suites: $codename $codename-updates $codename-security" \
+            'Components: main universe' 'Architectures: arm64' \
+            'Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg' \
+            > /etc/apt/sources.list.d/ubuntu-ports.sources; \
+        dpkg --add-architecture arm64; \
+        pkgs="$pkgs gcc-aarch64-linux-gnu libc6-dev:arm64 libbpf-dev:arm64 qemu-user"; \
+    fi; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends $pkgs; \
+    rm -rf /var/lib/apt/lists/*; \
+    useradd -m build
+
+# Unprivileged: tests/cli-usage.sh refuses to run as root.
+USER build
+WORKDIR /src
+CMD ["bash", "/src/container/check.sh"]

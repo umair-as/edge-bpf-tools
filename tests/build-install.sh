@@ -124,7 +124,10 @@ else
     echo "SKIP  libbpf linkage: readelf not found"
 fi
 
-if grep -lF "$SRCDIR" "$o"/*.bpf.o >/dev/null; then
+# A leaked path starts with $SRCDIR; the mapped ones read ./src/... instead.
+if strings -a "$o"/*.bpf.o | awk -v d="$SRCDIR" 'index($0, d) == 1 &&
+    (length($0) == length(d) || substr($0, length(d) + 1, 1) == "/") { f = 1 }
+    END { exit !f }'; then
     bad "BPF objects contain the source path $SRCDIR"
 else
     ok "BPF objects carry no absolute source path"

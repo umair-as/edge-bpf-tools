@@ -62,7 +62,7 @@ vpath %.h $(addprefix $(SRCDIR)/src/,$(BPF_OBJS))
 .DELETE_ON_ERROR:
 # Keep the BPF objects: they are inputs to the skeletons, not throwaway files.
 .SECONDARY: $(foreach o,$(BPF_OBJS),$(OUT)/$(o).bpf.o)
-.PHONY: all clean install check lint test
+.PHONY: all clean install check lint test container-image container-check
 
 all: $(addprefix $(OUT)/,$(BINS))
 
@@ -102,7 +102,8 @@ clean:
 	rmdir $(OUT) 2>/dev/null || true
 
 # Host checks: never runs the privileged demo or validator.
-SHELL_FILES := $(addprefix $(SRCDIR)/scripts/,$(SCRIPTS)) $(wildcard $(SRCDIR)/tests/*.sh)
+SHELL_FILES := $(addprefix $(SRCDIR)/scripts/,$(SCRIPTS)) $(wildcard $(SRCDIR)/tests/*.sh) \
+	$(SRCDIR)/container/check.sh
 
 lint:
 	for f in $(SHELL_FILES); do bash -n $$f || exit 1; done
@@ -115,3 +116,18 @@ test: all
 	MAKE="$(MAKE)" SRCDIR=$(SRCDIR) OUT=$(OUT) bash $(SRCDIR)/tests/build-install.sh
 
 check: lint test
+
+# The same checks with stock distribution packages (container/Containerfile):
+# native, plus an AArch64 cross build on x86_64. Needs podman or docker.
+CONTAINER ?= $(firstword $(notdir $(shell command -v podman docker 2>/dev/null)))
+CONTAINER_IMAGE ?= edge-bpf-tools-check
+CONTAINER_BASE ?= docker.io/library/ubuntu:26.04
+CONTAINER_RUN_FLAGS ?=
+
+container-image:
+	$(if $(CONTAINER),,$(error no podman or docker found; set CONTAINER=))
+	$(CONTAINER) build --build-arg BASE=$(CONTAINER_BASE) -t $(CONTAINER_IMAGE) \
+		-f $(SRCDIR)/container/Containerfile $(SRCDIR)/container
+
+container-check: container-image
+	$(CONTAINER) run --rm $(CONTAINER_RUN_FLAGS) -v $(SRCDIR):/src:ro $(CONTAINER_IMAGE)
